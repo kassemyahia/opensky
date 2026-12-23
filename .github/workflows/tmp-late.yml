@@ -1,0 +1,26 @@
+name: Late result test (temporary)
+on: { push: { branches: [tmp/late] } }
+permissions: { contents: read }
+jobs:
+  app:
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest, ubuntu-22.04], app: [new, old] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts && node node_modules/electron/install.js
+        shell: bash
+      - if: runner.os == 'Linux'
+        run: |
+          sudo -n apt-get update -qq; sudo -n apt-get install -y --no-install-recommends xvfb xdotool openbox dbus-x11 at-spi2-core python3-dbus python3-xlib python3-gi >/dev/null
+      - shell: bash
+        run: |
+          if [ "${{ matrix.app }}" = old ]; then git checkout -q v0.9.11 -- app; fi
+          if [ "$RUNNER_OS" = Windows ]; then node -e 'require("./scripts/windows-helper").build()'; fi
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" dbus-run-session -- bash -c 'openbox & sleep 1; "$@"' bash node tmp-real/run.js .; else node tmp-real/run.js .; fi
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "late-${{ matrix.os }}-${{ matrix.app }}", path: "shots*", retention-days: 1, if-no-files-found: ignore }

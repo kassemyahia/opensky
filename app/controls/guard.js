@@ -662,6 +662,12 @@ class Guard {
       const frame = await this.read();
       if (signal.aborted || observation !== this.observation) return;
       const seen = frame ? this.awaited(frame) : null;
+      if (process.env.LATE_DUMP) {
+        const save = (name, url) => require("node:fs").writeFileSync(process.env.LATE_DUMP + "/" + name, Buffer.from(url.split(",")[1], "base64"));
+        this.dumps = (this.dumps || 0) + 1;
+        save(this.dumps + "-" + Math.round(performance.now() - until + 1000) + "-" + seen + ".jpg", frame);
+        if (this.earlierFrame) save(this.dumps + "-earlier.jpg", this.earlierFrame);
+      }
       // The bar can still be fading out of one picture. A result stays.
       if (seen === "certain" || (seen && last)) this.notice(frame);
       last = seen;
@@ -1557,6 +1563,7 @@ class Guard {
       (sent && !more && (frame === earlier || !turned()));
     // Unless what they did can be the reason for it.
     const now = this.hands();
+    this.earlierFrame = earlier;
     this.awaited =
       ((this.unseen && !unconfirmed) || this.unverifiedClick) &&
       !disturbed &&

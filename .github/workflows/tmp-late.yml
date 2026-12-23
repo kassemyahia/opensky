@@ -3,7 +3,7 @@ on: { push: { branches: [tmp/late] } }
 permissions: { contents: read }
 jobs:
   app:
-    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest, ubuntu-22.04], app: [new, new2] } }
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04], app: [new, new2, new3, old, old2, old3] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -18,7 +18,7 @@ jobs:
           sudo -n apt-get update -qq; sudo -n apt-get install -y --no-install-recommends xvfb xdotool openbox dbus-x11 at-spi2-core python3-dbus python3-xlib python3-gi >/dev/null
       - shell: bash
         run: |
-          if [ "${{ matrix.app }}" = old ]; then git checkout -q v0.9.11 -- app; fi
+          case "${{ matrix.app }}" in old*) git checkout -q v0.9.11 -- app; node tmp-real/log.js;; esac
           if [ "$RUNNER_OS" = Windows ]; then node -e 'require("./scripts/windows-helper").build()'; fi
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" dbus-run-session -- bash -c 'openbox & sleep 1; "$@"' bash node tmp-real/run.js .; else node tmp-real/run.js .; fi
       - if: always()

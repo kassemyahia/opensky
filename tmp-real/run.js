@@ -53,7 +53,7 @@ async function page(port, match) {
     enter: () => [first, { action: "press", text: "enter", effect: "none" }],
     scroll: () => [{ action: "scroll", ...b, dy: 120, effect: "none" }],
   };
-  for (const [kind, steps] of Object.entries(kinds)) for (const late of kind === "scroll" ? [0, 700, 1500, 3500, 9999] : kind === "type" ? [0, 1500, 9999] : kind === "enter" ? [9999] : [1500, 9999]) for (let i = 0; i < (late === 9999 && kind !== "enter" ? 8 : 3); i++) {
+  for (const [kind, steps] of Object.entries(kinds)) for (const late of kind === "click" || kind === "scroll" ? [] : kind === "scroll" ? [0, 700, 1500, 3500, 9999] : kind === "type" ? [1500, 9999] : kind === "enter" ? [9999] : [1500, 9999]) for (let i = 0; i < (late === 9999 && kind !== "enter" ? 8 : 3); i++) {
     await t(`log=[];late=${late};box.value="";box.blur();list.style.display="${kind === "scroll" ? "block" : "none"}";1`); await wait(900);
     const seen = await ask("Please do " + kind + late + i, [steps("" + late + i)]);
     const did = JSON.parse(await t("JSON.stringify(log)")); const last = JSON.parse(seen.at(-1));

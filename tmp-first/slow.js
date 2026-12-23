@@ -1,0 +1,7 @@
+// The app's own download code with the app's own Node, on a slow network.
+const { download } = require(process.cwd() + "/app/download.js"); const fs = require("fs"), net = require("net"), os = require("os"), path = require("path");
+const wait = +process.argv[2]; if (wait) net.setDefaultAutoSelectFamilyAttemptTimeout(wait);
+(async () => { console.log("node", process.versions.node, "attempt", net.getDefaultAutoSelectFamilyAttemptTimeout());
+  for (const host of ["huggingface.co", "cas-bridge.xethub.hf.co", "api.openai.com", "chatgpt.com", "openrouter.ai", "generativelanguage.googleapis.com", "github.com", "registry.npmjs.org"]) { const a = await require("dns").promises.lookup(host, { all: true }).catch((e) => []); const t = Date.now(); const r = await fetch("https://" + host + "/").then((r) => r.status, (e) => "FAILED " + (e.cause?.code || e.cause?.message || e.message)); console.log(host, a.map((x) => x.family).join(""), r, Date.now() - t + "ms"); }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "slow-")); const ac = new AbortController(); let got = 0; setTimeout(() => ac.abort(), 20000);
+  const t = Date.now(); await download({ name: "m", size: 1107409952, digest: "x", url: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/Qwen3VL-2B-Instruct-Q4_K_M.gguf" }, path.join(dir, "m"), { signal: ac.signal, progress: (d) => (got = d) }).catch((e) => console.log("DOWNLOAD", e.message, "after", Date.now() - t + "ms", "got", got)); process.exit(0); })();

@@ -1,0 +1,12 @@
+const { spawn } = require("node:child_process"); const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const what = process.argv[2];
+async function page(match) { for (let i = 0; i < 80; i++) { await wait(500);
+  const p = await fetch("http://127.0.0.1:9333/json").then((r) => r.json()).then((l) => l.find((p) => p.url.includes(match))).catch(() => null); if (!p) continue;
+  const ws = new WebSocket(p.webSocketDebuggerUrl); await new Promise((r, j) => ((ws.onopen = r), (ws.onerror = j)));
+  let id = 0; return (expression) => new Promise((resolve) => { const mine = ++id; const f = (e) => { const m = JSON.parse(e.data); if (m.id !== mine) return; ws.removeEventListener("message", f); resolve(m.result?.result?.value ?? m.result?.exceptionDetails?.exception?.description); }; ws.addEventListener("message", f); ws.send(JSON.stringify({ id: mine, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true, userGesture: true } })); }); } throw Error("No page"); }
+(async () => { const data = fs.mkdtempSync(path.join(os.tmpdir(), "osky-"));
+  const app = spawn(require("electron"), [".", "--user-data-dir=" + data, "--remote-debugging-port=9333"], { stdio: "ignore" }); const setup = await page("setup.html"); await wait(2500);
+  const key = "sk-proj-" + "a1B2".repeat(30);
+  for (const [connection, model, k] of [["openai", "gpt-6.1-terra", key], ["openrouter", "openai/gpt-6.1-terra", "sk-or-v1-" + "ab12".repeat(16)], ["google", "gemini-4-neon", "AIza" + "a1B2c".repeat(7)], ["deepseek", "deepseek-flash", "sk-" + "ab12".repeat(8)]]) { const t = Date.now(); const r = await setup(`sky.invoke("connect",{connection:${JSON.stringify(connection)},model:${JSON.stringify(model)},key:${JSON.stringify(k)}}).then(()=>"saved",e=>String(e.message))`); console.log("RESULT", what, connection, Date.now() - t + "ms", r); }
+  await setup('sky.invoke("onDevice","download").then(()=>1)'); let s; const t = Date.now(); while (Date.now() - t < 15000) { await wait(500); s = JSON.parse(await setup('sky.invoke("onDevice","check").then((s)=>JSON.stringify(s))')); if (s.state !== "getting") break; } console.log("RESULT", what, "download", Date.now() - t + "ms", s.state, (s.done / 1e6).toFixed(0) + " MB");
+  app.kill(); process.exit(0); })().catch((e) => { console.log("RESULT", what, "FAIL", e.message); process.exit(1); });

@@ -1,36 +1,18 @@
-name: First run test (temporary)
+name: Slow network test (temporary)
 on: { push: { branches: [tmp/first] } }
 permissions: { contents: read }
-env: { B: "https://github.com/saadkamal/opensky/releases/download/v0.9.11" }
 jobs:
-  first:
-    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest, windows-2022] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24 }
-      - if: runner.os == 'macOS'
-        run: |
-          curl -fsSL "$B/Opensky-0.9.11-mac-arm64.zip" -o a.zip; ditto -x -k a.zip /Applications
-          EXE=/Applications/Opensky.app/Contents/MacOS/Opensky node tmp-first/first.js
-      - if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          curl -fsSL "$B/Opensky-0.9.11-win-x64.zip" -o a.zip; mkdir -p "$RUNNER_TEMP/app"; powershell -c "Expand-Archive a.zip -DestinationPath '$(cygpath -w "$RUNNER_TEMP/app")'"
-          export EXE="$(cygpath -w "$RUNNER_TEMP/app/Opensky.exe")"; if [ "${{ matrix.os }}" = windows-2022 ]; then export NAME="José 李"; fi
-          node tmp-first/first.js
   slow:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with: { persist-credentials: false, fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24 }
       - run: npm ci --ignore-scripts && node node_modules/electron/install.js
       - run: |
-          export ELECTRON_RUN_AS_NODE=1; E=node_modules/electron/dist/electron; I=$(ip route show default | awk '{print $5; exit}')
-          for d in 0 200 300 500; do echo "=== delay $d ms"; [ $d = 0 ] || sudo tc qdisc replace dev $I root netem delay ${d}ms; for w in 0 2500; do timeout 120 $E tmp-first/slow.js $w; done; done; sudo tc qdisc del dev $I root
+          sudo -n apt-get update -qq; sudo -n apt-get install -y --no-install-recommends xvfb xdotool openbox dbus-x11 at-spi2-core python3-dbus python3-xlib python3-gi >/dev/null
+          I=$(ip route show default | awk '{print $5; exit}')
+          for d in 0 300 500 800; do [ $d = 0 ] || sudo tc qdisc replace dev $I root netem delay ${d}ms
+            for v in v0.9.11 0ae08a625fba481e4073f2ced594090aec818aca; do git checkout -q $v -- app; n=$([ $v = v0.9.11 ] && echo old || echo new); xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" dbus-run-session -- bash -c 'openbox & sleep 1; "$@"' bash node tmp-first/slowapp.js "$d $n" || true; pkill -9 electron || true; sleep 2; done; done; sudo tc qdisc del dev $I root

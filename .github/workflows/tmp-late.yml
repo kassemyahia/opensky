@@ -3,7 +3,7 @@ on: { push: { branches: [tmp/late] } }
 permissions: { contents: read }
 jobs:
   app:
-    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest, ubuntu-22.04], app: [new, old] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-latest, windows-latest, ubuntu-22.04], app: [new, new2] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:

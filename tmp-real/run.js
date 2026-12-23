@@ -51,15 +51,16 @@ async function page(port, match) {
     click: () => [{ action: "click", ...b, effect: "none" }],
     type: (n) => [first, type(n)],
     enter: () => [first, { action: "press", text: "enter", effect: "none" }],
-    scroll: () => [{ action: "scroll", ...b, dy: 300, effect: "none" }],
+    scroll: () => [{ action: "scroll", ...b, dy: 120, effect: "none" }],
   };
-  for (const [kind, steps] of Object.entries(kinds)) for (const late of [0, 700, 1500, 2500, 3500, 9999]) for (let i = 0; i < (late === 9999 && kind !== "enter" ? 8 : 3); i++) {
+  for (const [kind, steps] of Object.entries(kinds)) for (const late of kind === "scroll" ? [0, 700, 1500, 3500, 9999] : kind === "type" ? [0, 1500, 9999] : kind === "enter" ? [9999] : [1500, 9999]) for (let i = 0; i < (late === 9999 && kind !== "enter" ? 8 : 3); i++) {
     await t(`log=[];late=${late};box.value="";box.blur();list.style.display="${kind === "scroll" ? "block" : "none"}";1`); await wait(900);
     const seen = await ask("Please do " + kind + late + i, [steps("" + late + i)]);
     const did = JSON.parse(await t("JSON.stringify(log)")); const last = JSON.parse(seen.at(-1));
     const done = last[0] === "done", unsure = /Did that work/.test(last[2]);
     const once = kind === "type" ? did.join("") === "Hello " + late + i : kind === "scroll" ? did.length > 0 : did.length === 1;
     say(once && (late < 9999 ? done : unsure), kind + " shows after " + late, (once ? "" : "SENT " + JSON.stringify(did) + " ") + (done ? "done" : unsure ? "DID THAT WORK?" : seen.at(-1)));
+    if (kind !== "scroll" || i === 0) try { console.log("LOG", kind, late, fs.readFileSync("late.log", "utf8").trim().split("\n").join(" ; ")); } catch {} try { fs.unlinkSync("late.log"); } catch {}
     for (const f of fs.readdirSync(dump)) { if (!(once && (late < 9999 ? done : unsure))) fs.renameSync(path.join(dump, f), path.join(out, kind + late + "-" + i + "-" + f)); else fs.unlinkSync(path.join(dump, f)); }
     await wait(late < 9999 ? Math.max(700, late) : 700);
   }

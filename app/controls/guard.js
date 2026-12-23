@@ -639,6 +639,7 @@ class Guard {
   notice(frame) {
     const seen = !this.lost && this.awaited?.(frame);
     if (!seen || (seen === "elsewhere" && this.unverified)) return;
+    if (process.env.LATE_DUMP) require("node:fs").appendFileSync(process.env.LATE_DUMP + "/../late.log", "NOTICE " + seen + "\n");
     this.awaited = this.reason = null;
     this.unverified = this.unverifiedClick = this.unseen = false;
     // After a click or a key, something else can have changed meanwhile. Only
@@ -1580,6 +1581,7 @@ class Guard {
             return local ? "elsewhere" : "here";
           }
         : null;
+    if (process.env.LATE_DUMP) require("node:fs").appendFileSync(process.env.LATE_DUMP + "/../late.log", JSON.stringify({ step: step.action, field, focus: at?.field ?? null, same, unseen: this.unseen, exact: frame === earlier, awaited: !!this.awaited }) + "\n");
     this.retry = (same && !anew) || unconfirmed ? this.attempt : null;
     this.retryPoint = unconfirmed ? signature(step) : null;
     if (this.unverified || this.unverifiedClick) {

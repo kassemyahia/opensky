@@ -1,6 +1,7 @@
 const { quickCommand, withoutTrailingPunctuation } = require("./languages");
 const { shortcut } = require("./shortcuts");
 const { windowsApps } = require("./windows-apps");
+const { resolveLinuxApp } = require("./linux-apps");
 const folders = ["desktop", "downloads", "documents", "pictures", "videos"];
 const programs = {
   calendar: ["Calendar", "outlookcal:"],
@@ -52,7 +53,7 @@ function appName(text) {
 }
 // Keep the initial instructions and first-call correction in sync.
 const openHint =
-  "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app.";
+  "Use open for listed app and folder names. On Linux, an installed visible desktop application can also be opened by name if it matches uniquely. It cannot execute commands, paths or URLs. If no unique app matches, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app.";
 const shortcutHint =
   "Use press for one key or chord such as down, enter, primary+l or primary+c. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift, meta) cannot be pressed alone.";
 
@@ -193,6 +194,10 @@ function local(input, language, platform = process.platform) {
           (platform === "win32" && windowsApps.includes(name))))
     )
       return { action: "open", text: name };
+    if (platform === "linux" && kind !== "folder" && !folders.includes(name)) {
+      const match = resolveLinuxApp(name);
+      if (match) return { action: "open", text: match.id };
+    }
   }
   const step = shortcut(text, platform);
   if (step) return step;
@@ -320,7 +325,10 @@ const tool = {
               type: "string",
               description:
                 "Literal typing, label, shortcut or app name: " +
-                appNames.join(", "),
+                appNames.join(", ") +
+                (process.platform === "linux"
+                  ? "; or a uniquely matching installed desktop app name"
+                  : ""),
             },
             dy: {
               type: "integer",
@@ -431,9 +439,12 @@ function validate(steps) {
       throw Error("Invalid text");
     if (a === "open") {
       const name = appName(s.text);
-      if (!appNames.includes(name))
-        throw new UnsupportedCommand("Unsupported app", openHint);
-      s.text = name;
+      if (appNames.includes(name)) s.text = name;
+      else {
+        const match = process.platform === "linux" && resolveLinuxApp(name);
+        if (!match) throw new UnsupportedCommand("Unsupported app", openHint);
+        s.text = match.id;
+      }
     }
     if (a === "press") {
       s.text = normalizeShortcut(s.text);

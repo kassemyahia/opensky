@@ -3,6 +3,7 @@ const { execFile, spawn } = require("node:child_process");
 const { homedir } = require("node:os");
 const { gnome, isGnomeWayland } = require("./gnome");
 const { normalizeShortcut } = require("./commands");
+const { resolveLinuxApp } = require("./linux-apps");
 const { waylandCommands, scrollSteps } = require("./wayland");
 
 function run(file, args, stdin, signal) {
@@ -101,7 +102,17 @@ const apps = {
 };
 const gnomeApps = { ...apps, settings: ["gnome-control-center"] };
 function launch(name, list = apps) {
-  if (!Object.hasOwn(list, name)) throw Error("Unknown Linux application");
+  if (!Object.hasOwn(list, name)) {
+    const match = resolveLinuxApp(name);
+    if (!match) throw Error("Unsupported app");
+    return new Promise((resolve, reject) => {
+      execFile("gio", ["launch", match.file], { timeout: 10000 }, (error) =>
+        error
+          ? reject(Error("Could not open the registered application."))
+          : resolve(),
+      );
+    });
+  }
   const [bin, ...args] = list[name];
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { stdio: "ignore", detached: true });

@@ -3,8 +3,9 @@ const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { local, validate, tool } = require("../app/commands");
 const { openWindowsApp } = require("../app/windows-apps");
+const { resolveLinuxApp } = require("../app/linux-apps");
 
-test("only Windows advertises and accepts these installed apps", () => {
+test("Windows built-in apps stay available and Linux requires registered matches", () => {
   const names =
     tool.parameters.properties.steps.items.properties.text.description
       .split(": ")[1]
@@ -22,12 +23,20 @@ test("only Windows advertises and accepts these installed apps", () => {
     const step = { action: "open", text: name };
     assert.deepEqual(local(input, "en", "win32"), step);
     assert.deepEqual(local("open " + name, "en", "win32"), step);
-    for (const platform of ["darwin", "linux"])
-      assert.equal(local("open " + name, "en", platform), undefined);
+    assert.equal(local("open " + name, "en", "darwin"), undefined);
+    const linuxMatch = resolveLinuxApp(name);
+    assert.deepEqual(
+      local("open " + name, "en", "linux"),
+      linuxMatch ? { action: "open", text: linuxMatch.id } : undefined,
+    );
     assert.equal(names.includes(name), process.platform === "win32");
     const proposed = [{ action: "open", text: label }];
     if (process.platform === "win32")
       assert.deepEqual(validate(proposed), [step]);
+    else if (process.platform === "linux" && linuxMatch)
+      assert.deepEqual(validate(proposed), [
+        { action: "open", text: linuxMatch.id },
+      ]);
     else assert.throws(() => validate(proposed), /Unsupported app/);
   }
 });
